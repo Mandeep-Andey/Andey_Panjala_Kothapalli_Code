@@ -1,75 +1,68 @@
 import torch
-from diffusers import (
-    StableDiffusionControlNetPipeline,
-    ControlNetModel,
-    UniPCMultistepScheduler,
-)
+from diffusers import StableDiffusionControlNetInpaintPipeline, ControlNetModel, UniPCMultistepScheduler
 from PIL import Image
 import gc
 import os
 
-
-def run_generation_pipeline(
-    control_mask,
-    original_image,
-    prompt,
-    negative_prompt="ugly, blurry, low quality",
-    cache_dir=None,
+def run_inpainting_pipeline(
+    binary_mask: Image.Image,
+    color_control_mask: Image.Image,
+    original_image: Image.Image,
+    prompt: str,
+    negative_prompt: str = "ugly, blurry, low quality, deformed, distorted, bad anatomy",
+    cache_dir: str = None
 ):
     """
-    Loads models, runs ControlNet generation and inpainting, and cleans up memory.
+    Loads models and runs the dedicated ControlNet Inpainting pipeline.
     """
     device = "cuda" if torch.cuda.is_available() else "cpu"
+    
+    # --- 1. Use the correct models for this pipeline ---
+    CONTROLNET_MODEL_NAME = "lllyasviel/control_v11p_sd15_seg"
+    INPAINTING_MODEL_NAME = "runwayml/stable-diffusion-inpainting"
 
-    # --- 1. Load Generative Models (with caching) ---
-    print("Loading ControlNet and Stable Diffusion models...")
+    print(f"Loading ControlNet and Inpainting models...")
     controlnet = ControlNetModel.from_pretrained(
-        "lllyasviel/control_v11p_sd15_seg",
-        torch_dtype=torch.float16,
-        cache_dir=cache_dir,
+        CONTROLNET_MODEL_NAME, torch_dtype=torch.float16, cache_dir=cache_dir
     )
-
-    pipe = StableDiffusionControlNetPipeline.from_pretrained(
-        "runwayml/stable-diffusion-inpainting",
+    
+    pipe = StableDiffusionControlNetInpaintPipeline.from_pretrained(
+        INPAINTING_MODEL_NAME,
         controlnet=controlnet,
         torch_dtype=torch.float16,
         safety_checker=None,
-        cache_dir=cache_dir,
+        cache_dir=cache_dir
     ).to(device)
-
+    
     pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config)
     print("Models loaded.")
 
-    # --- 2. Prepare Images ---
+    # --- 2. Prepare all three required images ---
     target_size = (512, 512)
-    control_mask_resized = control_mask.resize(target_size)
     original_image_resized = original_image.resize(target_size)
-
-    # --- 3. Run Generation ---
-    print("Running controlled generation...")
+    binary_mask_resized = binary_mask.resize(target_size).convert("L")
+    color_control_mask_resized = color_control_mask.resize(target_size)
+    
+    # --- 3. Run the specialized Inpainting Pipeline ---
+    print("Running dedicated ControlNet Inpainting pipeline...")
     generator = torch.manual_seed(42)
-    generated_image = pipe(
-        prompt,
-        image=control_mask_resized,
+    
+    final_image = pipe(
+        prompt=prompt,
+        image=original_image_resized,
+        mask_image=binary_mask_resized,
+        control_image=color_control_mask_resized,
         negative_prompt=negative_prompt,
-        num_inference_steps=25,
-        guidance_scale=7.5,
-        generator=generator,
+        num_inference_steps=30, # Inpainting can benefit from a few more steps
+        guidance_scale=8.0,
+        generator=generator
     ).images[0]
-
-    # --- 4. Inpaint the result ---
-    print("Inpainting generated content into original image...")
-    # Mask for compositing needs to be grayscale
-    composite_mask = control_mask_resized.convert("L")
-    final_image = Image.composite(
-        generated_image, original_image_resized, composite_mask
-    )
-
-    # --- 5. CRITICAL: VRAM Cleanup ---
+    
+    # --- 4. CRITICAL: VRAM Cleanup ---
     print("Cleaning up GPU memory...")
     del pipe
     del controlnet
     gc.collect()
     torch.cuda.empty_cache()
-
+    
     return final_image
