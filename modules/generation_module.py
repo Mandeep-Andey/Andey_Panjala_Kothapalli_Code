@@ -29,6 +29,7 @@ def run_inpainting_pipeline(
     original_image: Image.Image,
     prompt: str,
     negative_prompt: str = "ugly, blurry, low quality, deformed, distorted, bad anatomy, worst quality",
+    guidance_scale: float = 7.5,
     cache_dir: str = None
 ):
     """
@@ -80,7 +81,7 @@ def run_inpainting_pipeline(
         control_image=color_control_mask_resized,
         negative_prompt=negative_prompt,
         num_inference_steps=30,
-        guidance_scale=8.0,
+        guidance_scale=guidance_scale,
         generator=generator,
         height=safe_h, # Explicitly tell SD the height
         width=safe_w   # Explicitly tell SD the width
