@@ -1,0 +1,11 @@
+Sample_ID,Original_ID,Prompt,CLIP_Score,Generation_Time,Filename
+0,11,Red Sports Car,0.1245,39.57,realism_bench_0.png
+1,17,Red Sports Car,0.2245,36.79,realism_bench_1.png
+2,18,Red Sports Car,0.1439,38.34,realism_bench_2.png
+3,49,Red Sports Car,0.0853,35.81,realism_bench_3.png
+4,59,Red Sports Car,0.1063,36.01,realism_bench_4.png
+5,64,Red Sports Car,0.1035,36.25,realism_bench_5.png
+6,70,Red Sports Car,0.1193,36.03,realism_bench_6.png
+7,74,Red Sports Car,0.1159,37.48,realism_bench_7.png
+8,82,Red Sports Car,0.0351,35.58,realism_bench_8.png
+9,95,Red Sports Car,0.1398,37.42,realism_bench_9.png
